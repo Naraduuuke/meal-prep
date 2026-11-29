@@ -1,0 +1,26 @@
+{
+  "name": "ミールプレップ管理 - 高タンパク作り置き",
+  "short_name": "MealPrep",
+  "description": "マッスルランチ・たんぱく食堂の人気レシピで今週の仕込み・食数計算・買い物を管理するPWA",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#10b981",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

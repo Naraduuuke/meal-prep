@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MealPrep">
+  <meta name="theme-color" content="#10b981" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+  <title>ミールプレップ管理 - 高タンパク作り置き</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">🍱</span>
+          <div>
+            <h1 class="brand-title">ミールプレップ管理</h1>
+            <p class="brand-sub">高タンパク・作り置きレシピ &amp; 買い物リスト</p>
+          </div>
+        </div>
+        <span id="header-stat" class="header-pill">20品</span>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Tab 1: レシピ一覧 -->
+      <section id="view-recipes" class="view is-active" aria-label="レシピ一覧">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="search-input"
+            type="search"
+            inputmode="search"
+            placeholder="料理名・食材名で検索（例：鶏むね、ブロッコリー）"
+            autocomplete="off"
+          >
+          <button id="search-clear-btn" class="icon-clear-btn is-hidden" type="button" aria-label="検索をクリア">✕</button>
+        </div>
+
+        <div id="filter-chips" class="chip-scroller" role="tablist" aria-label="絞り込みフィルタ"></div>
+
+        <div class="list-toolbar">
+          <span id="recipe-count-label" class="muted-text">20件のレシピ</span>
+        </div>
+
+        <div id="recipe-list" class="recipe-grid"></div>
+      </section>
+
+      <!-- Tab 2: 今週の仕込み・買い物 -->
+      <section id="view-plan" class="view" aria-label="今週の仕込みと買い物リスト">
+        <div class="section-block">
+          <div class="section-head">
+            <h2>今週の仕込み献立</h2>
+            <button id="clear-plan-btn" class="text-danger-btn" type="button">すべてクリア</button>
+          </div>
+          <div id="plan-summary" class="summary-card"></div>
+          <div id="plan-list" class="plan-list"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-head">
+            <div>
+              <h2>買い物リスト</h2>
+              <p id="shopping-progress" class="muted-text">0 / 0 チェック済み</p>
+            </div>
+            <div class="head-actions">
+              <button id="copy-shopping-btn" class="btn btn-secondary btn-sm" type="button">コピー</button>
+              <button id="clear-checked-btn" class="btn btn-ghost btn-sm" type="button">済を解除</button>
+            </div>
+          </div>
+          <div id="shopping-list" class="shopping-sections"></div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 追加・設定 -->
+      <section id="view-manage" class="view" aria-label="レシピ追加とデータ設定">
+        <div id="manage-subtabs" class="segmented-control" role="tablist">
+          <button type="button" class="seg-btn is-active" data-subtab="youtube">YouTube取込</button>
+          <button type="button" class="seg-btn" data-subtab="obsidian">Obsidian</button>
+          <button type="button" class="seg-btn" data-subtab="csv">CSV</button>
+          <button type="button" class="seg-btn" data-subtab="backup">設定・出力</button>
+        </div>
+
+        <!-- Subtab: YouTube貼り付け取込 -->
+        <div id="subtab-youtube" class="manage-panel is-active">
+          <div class="card">
+            <h3>YouTube概要欄から取込</h3>
+            <p class="helper-text">新しい料理動画の概要欄（材料・作り方・PFC）を貼り付けるだけで自動解析します。</p>
+            <div class="form-grid">
+              <label class="field">
+                <span>タイトル（空欄なら自動推定）</span>
+                <input id="yt-title-input" type="text" placeholder="例：鶏むね肉のネギ塩だれ弁当">
+              </label>
+              <label class="field">
+                <span>チャンネル名（任意）</span>
+                <input id="yt-channel-input" type="text" placeholder="例：マッスルランチ / たんぱく食堂 / カスタム">
+              </label>
+              <label class="field">
+                <span>動画URL（任意・概要欄内からも自動抽出）</span>
+                <input id="yt-url-input" type="url" placeholder="https://www.youtube.com/watch?v=...">
+              </label>
+              <label class="field">
+                <span>概要欄テキスト</span>
+                <textarea id="yt-desc-input" rows="7" placeholder="【材料】5食分&#10;鶏胸肉：700g&#10;長ネギ：2本&#10;...&#10;&#10;【作り方】&#10;①..."></textarea>
+              </label>
+            </div>
+            <div class="btn-row">
+              <button id="yt-parse-btn" class="btn btn-primary" type="button">自動解析してプレビュー</button>
+              <button id="yt-clear-btn" class="btn btn-ghost" type="button">クリア</button>
+            </div>
+          </div>
+
+          <div id="yt-preview-card" class="card is-hidden">
+            <h3>解析結果の確認・編集</h3>
+            <div class="form-grid two-col">
+              <label class="field span-2">
+                <span>料理名</span>
+                <input id="yt-prev-title" type="text">
+              </label>
+              <label class="field">
+                <span>チャンネル</span>
+                <input id="yt-prev-channel" type="text">
+              </label>
+              <label class="field">
+                <span>食数</span>
+                <input id="yt-prev-servings" type="number" min="1" max="20">
+              </label>
+              <label class="field">
+                <span>冷凍目安日数</span>
+                <input id="yt-prev-storage" type="number" min="1" max="60">
+              </label>
+              <label class="field">
+                <span>カロリー (kcal)</span>
+                <input id="yt-prev-kcal" type="number" min="0">
+              </label>
+              <label class="field">
+                <span>タンパク質 P (g)</span>
+                <input id="yt-prev-p" type="number" step="0.1" min="0">
+              </label>
+              <label class="field">
+                <span>脂質 F (g)</span>
+                <input id="yt-prev-f" type="number" step="0.1" min="0">
+              </label>
+              <label class="field">
+                <span>炭水化物 C (g)</span>
+                <input id="yt-prev-c" type="number" step="0.1" min="0">
+              </label>
+              <label class="field span-2">
+                <span>YouTube URL</span>
+                <input id="yt-prev-url" type="url">
+              </label>
+            </div>
+            <div id="yt-preview-details" class="preview-summary"></div>
+            <button id="yt-save-btn" class="btn btn-primary btn-block" type="button">このレシピを登録する</button>
+          </div>
+        </div>
+
+        <!-- Subtab: Obsidian Markdown 一括インポート -->
+        <div id="subtab-obsidian" class="manage-panel">
+          <div class="card">
+            <h3>Obsidian Markdown (.md) 一括インポート</h3>
+            <p class="helper-text">YAMLフロントマター付きの `.md` ファイルを複数選択するか、Markdownテキストを貼り付けて取り込めます。</p>
+            <label class="file-drop">
+              <span>📄 .md ファイルを選択（複数可）</span>
+              <input id="md-file-input" type="file" accept=".md,.markdown,text/markdown,text/plain" multiple>
+            </label>
+            <label class="field">
+              <span>または Markdown テキストを貼り付け</span>
+              <textarea id="md-text-input" rows="7" placeholder="---&#10;title: レシピ名&#10;servings: 5&#10;kcal: 470&#10;protein: 35.0&#10;fat: 9.0&#10;carbs: 58.0&#10;storage_days: 5&#10;tags: [高タンパク, 冷凍可]&#10;---&#10;# レシピ名&#10;## 材料&#10;- 鶏むね肉 600g&#10;## 手順&#10;1. ..."></textarea>
+            </label>
+            <div class="btn-row">
+              <button id="md-parse-btn" class="btn btn-primary" type="button">テキストを解析</button>
+              <button id="md-clear-btn" class="btn btn-ghost" type="button">クリア</button>
+            </div>
+          </div>
+
+          <div id="md-preview-card" class="card is-hidden">
+            <h3>インポート候補（<span id="md-preview-count">0</span>件）</h3>
+            <div id="md-preview-list" class="preview-list"></div>
+            <button id="md-import-btn" class="btn btn-primary btn-block" type="button">まとめてレシピに追加</button>
+          </div>
+        </div>
+
+        <!-- Subtab: CSV 一括インポート -->
+        <div id="subtab-csv" class="manage-panel">
+          <div class="card">
+            <h3>CSV 一括インポート</h3>
+            <p class="helper-text">形式：<code>タイトル, 食数, タグ(/区切り), 冷凍目安日数, カロリー, P, F, C, 材料(;区切り), 手順(;区切り), YouTubeURL</code></p>
+            <label class="file-drop">
+              <span>📊 .csv ファイルを選択</span>
+              <input id="csv-file-input" type="file" accept=".csv,text/csv,text/plain">
+            </label>
+            <label class="field">
+              <span>または CSV テキストを貼り付け</span>
+              <textarea id="csv-text-input" rows="6" placeholder="タイトル,食数,タグ,冷凍目安日数,カロリー,P,F,C,材料,手順,YouTubeURL"></textarea>
+            </label>
+            <div class="btn-row">
+              <button id="csv-parse-btn" class="btn btn-primary" type="button">CSVを解析</button>
+              <button id="csv-clear-btn" class="btn btn-ghost" type="button">クリア</button>
+            </div>
+          </div>
+
+          <div id="csv-preview-card" class="card is-hidden">
+            <h3>CSVインポート候補（<span id="csv-preview-count">0</span>件）</h3>
+            <div id="csv-preview-list" class="preview-list"></div>
+            <button id="csv-import-btn" class="btn btn-primary btn-block" type="button">CSVレシピを一括追加</button>
+          </div>
+        </div>
+
+        <!-- Subtab: 設定・テンプレート・バックアップ -->
+        <div id="subtab-backup" class="manage-panel">
+          <div class="card">
+            <h3>インポート用テンプレート</h3>
+            <p class="helper-text">Obsidianやスプレッドシートでのデータ作成にそのまま使えるテンプレートです。</p>
+            <div class="template-actions">
+              <div class="template-row">
+                <span>Obsidian Markdown (.md)</span>
+                <div class="btn-row">
+                  <button id="copy-md-tpl-btn" class="btn btn-secondary btn-sm" type="button">コピー</button>
+                  <button id="dl-md-tpl-btn" class="btn btn-ghost btn-sm" type="button">DL</button>
+                </div>
+              </div>
+              <div class="template-row">
+                <span>サンプル CSV (.csv)</span>
+                <div class="btn-row">
+                  <button id="copy-csv-tpl-btn" class="btn btn-secondary btn-sm" type="button">コピー</button>
+                  <button id="dl-csv-tpl-btn" class="btn btn-ghost btn-sm" type="button">DL</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>全データ JSON バックアップ</h3>
+            <p class="helper-text">登録済みレシピ・今週の献立・チェック状態を丸ごとJSON保存／復元します。</p>
+            <div class="btn-row">
+              <button id="json-export-btn" class="btn btn-secondary" type="button">JSONエクスポート</button>
+              <label class="btn btn-ghost file-btn">
+                JSONインポート
+                <input id="json-import-input" type="file" accept=".json,application/json">
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>初期レシピ20品のリセット・再インポート</h3>
+            <p class="helper-text">マッスルランチ10品・たんぱく食堂10品の初期データを再登録または初期化します。</p>
+            <div class="stack-btns">
+              <button id="reimport-preset-btn" class="btn btn-secondary btn-block" type="button">初期レシピ20品を再インポート（カスタム保持）</button>
+              <button id="reset-preset-btn" class="btn btn-danger btn-block" type="button">初期レシピ20品に完全リセット</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" aria-label="メインナビゲーション">
+      <button type="button" class="tab-btn is-active" data-tab="recipes">
+        <span class="tab-icon" aria-hidden="true">📖</span>
+        <span class="tab-label">レシピ一覧</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="plan">
+        <span class="tab-icon-wrap">
+          <span class="tab-icon" aria-hidden="true">🛒</span>
+          <span id="plan-badge" class="tab-badge is-hidden">0</span>
+        </span>
+        <span class="tab-label">今週の仕込み・買い物</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="manage">
+        <span class="tab-icon" aria-hidden="true">⚙️</span>
+        <span class="tab-label">追加・設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Full-Screen Recipe Detail & Cooking Mode Modal -->
+  <div id="recipe-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <button id="modal-close-btn" class="back-btn" type="button">← 戻る</button>
+      <h2 id="modal-title" class="modal-title">レシピ詳細</h2>
+      <button id="modal-delete-btn" class="icon-danger-btn" type="button" aria-label="このレシピを削除">🗑</button>
+    </div>
+
+    <div class="modal-body">
+      <div id="modal-meta-row" class="meta-row"></div>
+
+      <a id="modal-youtube-link" class="youtube-cta" href="#" target="_blank" rel="noopener noreferrer">
+        <span>▶ YouTubeで元動画を見る</span>
+      </a>
+
+      <div id="modal-nutrition-box" class="nutrition-box"></div>
+
+      <!-- 食数自動スケーラー -->
+      <div class="scaler-card">
+        <div class="scaler-top">
+          <div>
+            <span class="scaler-label">作る食数を調整</span>
+            <p id="scale-base-note" class="muted-text">基準: 5食分</p>
+          </div>
+          <div class="stepper">
+            <button id="scale-minus-btn" class="stepper-btn" type="button" aria-label="食数を減らす">−</button>
+            <span id="scale-value" class="stepper-val">5食</span>
+            <button id="scale-plus-btn" class="stepper-btn" type="button" aria-label="食数を増やす">＋</button>
+          </div>
+        </div>
+        <button id="modal-add-plan-btn" class="btn btn-primary btn-block" type="button">この食数で今週の仕込みに追加</button>
+      </div>
+
+      <!-- 調理モード（キッチン補助） -->
+      <div class="kitchen-card">
+        <div class="kitchen-head">
+          <div>
+            <h3>調理モード（キッチン補助）</h3>
+            <p class="muted-text">画面消灯防止と内蔵タイマー</p>
+          </div>
+          <label class="wake-toggle">
+            <input id="wakelock-toggle" type="checkbox">
+            <span class="toggle-track"></span>
+            <span id="wakelock-status" class="wake-label">OFF</span>
+          </label>
+        </div>
+
+        <div class="timer-box">
+          <div id="timer-display" class="timer-display">00:00</div>
+          <div class="timer-presets">
+            <button type="button" class="chip-btn timer-add-btn" data-sec="30">+30秒</button>
+            <button type="button" class="chip-btn timer-add-btn" data-sec="60">+1分</button>
+            <button type="button" class="chip-btn timer-add-btn" data-sec="180">+3分</button>
+            <button type="button" class="chip-btn timer-add-btn" data-sec="300">+5分</button>
+            <button type="button" class="chip-btn timer-add-btn" data-sec="600">+10分</button>
+          </div>
+          <div class="btn-row">
+            <button id="timer-start-btn" class="btn btn-primary btn-sm" type="button">スタート</button>
+            <button id="timer-reset-btn" class="btn btn-ghost btn-sm" type="button">リセット</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 材料リスト（リアルタイムスケーリング） -->
+      <div class="detail-section">
+        <h3>材料（<span id="ing-servings-label">5</span>食分）</h3>
+        <ul id="modal-ingredients-list" class="ing-list"></ul>
+      </div>
+
+      <!-- 調理手順 -->
+      <div class="detail-section">
+        <h3>作り方・保存手順</h3>
+        <ol id="modal-steps-list" class="step-list"></ol>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+
+  <script src="./recipes-preset.js"></script>
+  <script src="./parser.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
